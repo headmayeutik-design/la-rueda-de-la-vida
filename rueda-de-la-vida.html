@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rueda de la Vida Embed</title>
+    <!-- Carga de Tailwind CSS (se recomienda mantenerlo, pero podrías eliminarlo si Canva no lo permite) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 1rem;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        /* Asegura que el contenedor principal use el espacio disponible */
+        .container-embed {
+            max-width: 100%;
+            width: 100%;
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 1.5rem; /* rounded-3xl */
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); /* shadow-2xl */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-embed" class="container-embed">
+        <h1 class="text-2xl font-bold text-center text-indigo-700 mb-4">Mi Rueda de la Vida</h1>
+        
+        <!-- Contenedor principal de la aplicación -->
+        <div class="flex flex-col md:flex-row gap-4">
+
+            <!-- Panel de Controles (Puntuaciones) -->
+            <div class="md:w-1/2 space-y-2 p-2 bg-indigo-50 rounded-xl shadow-inner">
+                <h2 class="text-xl font-semibold text-indigo-600 mb-2">Puntuación (1-10)</h2>
+                <div id="sliders-container-embed" class="space-y-4">
+                    <!-- Sliders here -->
+                </div>
+            </div>
+
+            <!-- Gráfico de la Rueda de la Vida (Canvas) -->
+            <div class="md:w-1/2 flex justify-center items-center p-2 bg-gray-100 rounded-xl shadow-lg">
+                <canvas id="lifeWheelCanvasEmbed" class="w-full max-w-xs" width="400" height="400"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CATEGORIES = {
+            Amigos: 'Amigos', Salud: 'Salud', Dinero: 'Dinero', Amor: 'Amor',
+            Familia: 'Familia', Profesion: 'Profesión', DesarrolloPersonal: 'Desarrollo Personal', Ocio: 'Ocio',
+        };
+
+        const initialScores = {
+            Amigos: 5, Salud: 5, Dinero: 5, Amor: 5, Familia: 5, Profesion: 5,
+            DesarrolloPersonal: 5, Ocio: 5,
+        };
+        let currentScores = {...initialScores};
+
+        const canvas = document.getElementById('lifeWheelCanvasEmbed');
+        const ctx = canvas.getContext('2d');
+        const numCategories = Object.keys(CATEGORIES).length;
+        const angleStep = (Math.PI * 2) / numCategories;
+        
+        const PADDING = 40; 
+        let centerX, centerY, radius;
+
+        function getPointCoordinates(value, index) {
+            const angle = angleStep * index - (Math.PI / 2);
+            const r = (value / 10) * radius;
+            const x = centerX + r * Math.cos(angle);
+            const y = centerY + r * Math.sin(angle);
+            return { x, y };
+        }
+
+        function drawChart() {
+            const size = Math.min(canvas.width, canvas.height);
+            centerX = size / 2;
+            centerY = size / 2;
+            radius = (size / 2) - PADDING;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // 1. Dibujar el grid
+            ctx.strokeStyle = '#cbd5e1'; 
+            ctx.lineWidth = 1;
+
+            for (let i = 1; i <= 10; i++) {
+                const r = (i / 10) * radius;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Muestra los valores en el eje superior (1..10)
+                if (i % 2 === 0 || i === 1) { 
+                    const displayValue = i;
+                    const { x, y } = getPointCoordinates(i, 0); 
+                    ctx.fillStyle = '#64748b'; 
+                    ctx.font = '10px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const textY = (i === 1) ? y - 5 : y; 
+                    ctx.fillText(displayValue, x, textY);
+                }
+            }
+
+            // Líneas radiales
+            ctx.strokeStyle = '#475569'; 
+            Object.keys(CATEGORIES).forEach((key, index) => {
+                const { x, y } = getPointCoordinates(10, index);
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            });
+
+            // 2. Dibujar la forma de la Rueda de la Vida (área de satisfacción)
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.5)';
+            ctx.strokeStyle = '#4f46e5'; 
+            ctx.lineWidth = 3;
+
+            Object.keys(CATEGORIES).forEach((key, index) => {
+                const value = currentScores[key];
+                const { x, y } = getPointCoordinates(value, index);
+                
+                if (index === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 3. Dibujar las etiquetas de las categorías
+            ctx.fillStyle = '#1e293b'; 
+            ctx.font = '14px Inter';
+            
+            Object.keys(CATEGORIES).forEach((key, index) => {
+                const angle = angleStep * index - (Math.PI / 2);
+                const r = radius + 20; 
+                const x = centerX + r * Math.cos(angle);
+                const y = centerY + r * Math.sin(angle);
+
+                let textAlign = 'center';
+                let textBaseline = 'middle';
+                
+                if (Math.abs(Math.cos(angle)) > 0.8) {
+                    textAlign = (Math.cos(angle) > 0) ? 'left' : 'right';
+                } else if (Math.abs(Math.sin(angle)) > 0.8) {
+                    textBaseline = (Math.sin(angle) > 0) ? 'top' : 'bottom';
+                }
+                
+                ctx.textAlign = textAlign;
+                ctx.textBaseline = textBaseline;
+                
+                ctx.fillText(CATEGORIES[key].toUpperCase(), x, y);
+            });
+        }
+
+        function handleScoreChange(key, value) {
+            currentScores[key] = parseInt(value, 10);
+            drawChart();
+        }
+
+        function createSliders() {
+            const container = document.getElementById('sliders-container-embed');
+            Object.keys(CATEGORIES).forEach(key => {
+                const labelText = CATEGORIES[key];
+                const initialValue = currentScores[key];
+                
+                const sliderWrapper = document.createElement('div');
+                sliderWrapper.className = 'flex flex-col space-y-1';
+                
+                sliderWrapper.innerHTML = `
+                    <label for="score-${key}-embed" class="text-sm font-semibold text-gray-700 flex justify-between">
+                        <span>${labelText}</span>
+                        <span id="value-${key}-embed" class="text-indigo-600 font-extrabold">${initialValue}</span>
+                    </label>
+                    <input type="range" id="score-${key}-embed" min="1" max="10" value="${initialValue}" class="w-full h-2 bg-indigo-200 rounded-lg appearance-none cursor-pointer range-sm">
+                `;
+                
+                container.appendChild(sliderWrapper);
+                
+                const input = document.getElementById(\`score-\${key}-embed\`);
+                const valueDisplay = document.getElementById(\`value-\${key}-embed\`);
+                
+                input.addEventListener('input', (e) => {
+                    const newValue = e.target.value;
+                    valueDisplay.textContent = newValue;
+                    handleScoreChange(key, newValue);
+                });
+            });
+        }
+
+        // Inicialización al cargar
+        window.addEventListener('load', () => {
+            // Ajuste responsivo del canvas (cuadrado)
+            const rect = canvas.getBoundingClientRect();
+            const side = Math.min(rect.width || 400, 500);
+            canvas.width = side;
+            canvas.height = side;
+
+            createSliders();
+            drawChart();
+        });
+
+        // Redibujar al redimensionar
+        window.addEventListener('resize', () => {
+            const rect = canvas.getBoundingClientRect();
+            const side = Math.min(rect.width || 400, 600);
+            canvas.width = side;
+            canvas.height = side;
+            drawChart();
+        });
+    </script>
+</body>
+</html>
